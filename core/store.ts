@@ -57,6 +57,26 @@ export class Store {
       throw error;
     }
   }
+  resetLedger() {
+    this.transaction(() => {
+      this.db.exec(`
+        DELETE FROM kimai_exports;
+        DELETE FROM task_commits;
+        DELETE FROM tasks;
+        DELETE FROM processed;
+        DELETE FROM commits;
+        DELETE FROM reports;
+        DELETE FROM scans;
+        DELETE FROM ai_cache;
+        DELETE FROM occurrences;
+        DELETE FROM settings WHERE key NOT IN ('config', 'scanLease', 'scheduleEnabledAt')
+          AND key NOT LIKE 'kimai%';
+      `);
+      for (const project of this.projects())
+        this.saveProject({ ...project, lastScan: undefined, error: undefined });
+      this.setSetting('scheduleEnabledAt', new Date().toISOString());
+    });
+  }
   close() {
     this.db.close();
   }

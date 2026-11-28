@@ -1062,6 +1062,19 @@ function App() {
               action={action}
               busy={!!busy}
               exportBackup={() => exporting('json')}
+              onReset={() =>
+                action('Resetting task ledger', async () => {
+                  const result = await api.resetLedger();
+                  if (result !== false) {
+                    setSelected(new Set());
+                    setEditing(undefined);
+                    setReportId('');
+                    setKimaiScope(undefined);
+                    setPage(0);
+                  }
+                  return result;
+                })
+              }
               onKimaiPreview={setKimaiScope}
             />
           )}
@@ -1795,11 +1808,13 @@ function SettingsView({
   busy,
   exportBackup,
   onKimaiPreview,
+  onReset,
 }: {
   snapshot: Snapshot;
   busy: boolean;
   action: (label: string, fn: () => Promise<unknown>) => Promise<unknown>;
   exportBackup: () => unknown;
+  onReset: () => unknown;
   onKimaiPreview: (scope: ExportScope) => void;
 }) {
   const [settings, setSettings] = useState<Settings>(structuredClone(snapshot.settings)),
@@ -2203,6 +2218,22 @@ function SettingsView({
             onClick={() => action('Importing backfill', () => api.importData('legacy'))}
           >
             Import legacy backfill & state
+          </button>
+        </div>
+        <div className="background-option">
+          <h3>Reset task ledger</h3>
+          <p>
+            Delete all tasks, edits, AI proposals, evidence, reports, scan history, checkpoints, and
+            local Kimai export history. Projects and settings stay saved. The next manual or
+            scheduled scan rebuilds tasks using your saved history range.
+          </p>
+          <p>
+            Export a complete JSON backup first to keep a copy. Entries already sent to Kimai stay
+            there; re-exporting rebuilt tasks can create duplicates.
+          </p>
+          <button className="button" disabled={busy || snapshot.progress.running} onClick={onReset}>
+            <RotateCcw size={16} />
+            Reset task ledger…
           </button>
         </div>
         <details>

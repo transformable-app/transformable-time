@@ -32,6 +32,7 @@ const allowed = new Set([
   'propose',
   'applyProposal',
   'approveAiEstimates',
+  'resetLedger',
   'estimatePreview',
   'recalculate',
   'reuseCorrection',

@@ -261,6 +261,21 @@ app.whenReady().then(async () => {
       rpc('propose', z.array(stringId).max(100).parse(value), await credential()),
     applyProposal: (id) => rpc('applyProposal', stringId.parse(id)),
     approveAiEstimates: () => rpc('approveAiEstimates'),
+    resetLedger: async () => {
+      const result = await dialog.showMessageBox(window!, {
+        type: 'warning',
+        title: 'Reset task ledger',
+        message: 'Permanently reset all task ledger data?',
+        detail:
+          'This deletes all tasks (including hidden and excluded tasks), edits, AI proposals, evidence, reports, scan history, checkpoints, and local Kimai export history. Export a complete JSON backup first if you want to restore this data.\n\nProjects, settings, and saved credentials stay saved. Your Git repositories and entries already sent to Kimai stay unchanged. Re-exporting rebuilt tasks can duplicate existing Kimai entries. The next manual or scheduled scan rebuilds the ledger using your saved history range.',
+        buttons: ['Cancel', 'Reset task ledger'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (result.response !== 1) return false;
+      return rpc('resetLedger');
+    },
     estimatePreview: (v) => rpc('estimatePreview', ids.parse(v)),
     recalculate: (v) => rpc('recalculate', ids.parse(v)),
     reuseCorrection: (id) => rpc('reuseCorrection', stringId.parse(id)),

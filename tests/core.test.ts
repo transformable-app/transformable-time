@@ -1290,3 +1290,84 @@ test('stale scan lease recovery is transactional across two database connections
     await f.close();
   }
 });
+
+test('ledger reset clears derived data, preserves configuration, and rebuilds history', async () => {
+  const f = await fixture();
+  try {
+    const repo = await f.repo();
+    const hash = await commit(repo, { 'a.ts': 'export const value = 1;' });
+    await f.service.scan();
+    const project = f.store.projects()[0];
+    const task = f.store.tasks()[0];
+    assert.ok(task);
+    f.service.editTask(task.id, { summary: 'My manual edit', status: 'approved' });
+    const backup = f.store.backup();
+    f.store.cachePut('reset-test', { summary: 'Cached suggestion' });
+    f.store.claimOccurrence('reset-test', ago(1));
+    f.store.setSetting('kimaiConfig', { baseUrl: 'http://localhost:8001' });
+    f.store.setSetting('kimaiMappings:example', [{ projectId: project.id }]);
+    f.store.db.prepare('INSERT INTO kimai_exports VALUES (?,?,?)').run('example', task.id, '{}');
+    const settings = f.store.settings();
+    const { lastScan, error, ...originalProject } = project;
+    await f.service.resetLedger();
+    for (const table of [
+      'tasks',
+      'task_commits',
+      'commits',
+      'processed',
+      'reports',
+      'scans',
+      'ai_cache',
+      'occurrences',
+      'kimai_exports',
+    ]) {
+      assert.equal(f.store.db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!.n, 0, table);
+    }
+    assert.deepEqual(f.store.settings(), settings);
+    assert.deepEqual(f.store.projects(), [originalProject]);
+    assert.deepEqual(f.store.getSetting('kimaiMappings:example', []), [{ projectId: project.id }]);
+    assert.equal(
+      f.store.getSetting('kimaiConfig', { baseUrl: '' }).baseUrl,
+      'http://localhost:8001',
+    );
+    assert.equal(f.store.getSetting(`history:${project.id}`, null), null);
+    assert.equal(f.store.getSetting('newProjectCutoff', null), null);
+    assert.equal(f.store.getSetting('scanLease', null), null);
+    assert.equal(f.service.snapshot().progress.phase, 'Ready to scan');
+    assert.equal((await f.service.scan()).count, 1);
+    assert.ok(f.store.known(project.id).has(hash));
+    assert.notEqual(f.store.tasks()[0].summary, 'My manual edit');
+    assert.equal((await f.service.scan()).count, 0);
+    await f.service.resetLedger();
+    importBackup(f.store, backup);
+    assert.equal(f.store.task(task.id).summary, 'My manual edit');
+  } finally {
+    await f.close();
+  }
+});
+
+test('ledger reset refuses active scans and AI review without deleting data', async () => {
+  const f = await fixture();
+  try {
+    await commit(await f.repo(), { 'a.ts': 'export const value = 1;' });
+    await f.service.scan();
+    const before = f.store.tasks();
+    f.service.controller = new AbortController();
+    await assert.rejects(f.service.resetLedger(), /scan to finish/);
+    f.service.controller = undefined;
+    f.service.aiBusy = true;
+    await assert.rejects(f.service.resetLedger(), /AI review to finish/);
+    f.service.aiBusy = false;
+    const otherStore = new Store(f.store.path);
+    try {
+      await withScanLock(otherStore, async () => {
+        await assert.rejects(f.service.resetLedger(), /scan is already running/);
+      });
+    } finally {
+      otherStore.close();
+    }
+    assert.deepEqual(f.store.tasks(), before);
+  } finally {
+    await f.close();
+  }
+});

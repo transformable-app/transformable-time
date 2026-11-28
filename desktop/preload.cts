@@ -26,6 +26,7 @@ const names = [
   'propose',
   'applyProposal',
   'approveAiEstimates',
+  'resetLedger',
   'estimatePreview',
   'recalculate',
   'reuseCorrection',

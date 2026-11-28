@@ -189,6 +189,7 @@ export interface TimeApi {
   propose(ids: string[]): Promise<{ success: number; errors: string[] }>;
   applyProposal(id: string): Promise<void>;
   approveAiEstimates(): Promise<number>;
+  resetLedger(): Promise<string | false>;
   estimatePreview(ids: string[]): Promise<{ id: string; before: number; after: number }[]>;
   recalculate(ids: string[]): Promise<void>;
   reuseCorrection(id: string): Promise<void>;

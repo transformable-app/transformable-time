@@ -2,7 +2,7 @@ import { dirname, basename } from 'node:path';
 import { z } from 'zod';
 import { Store, id } from './store.js';
 import { discover, projectAuthors } from './git.js';
-import { scan } from './scan.js';
+import { scan, withScanLock } from './scan.js';
 import { estimate, hours, settingsSchema, ruleSchema, authorEmailsSchema } from './config.js';
 import { models, propose, proposalSchema } from './ai.js';
 import { importLegacy, importBackup, selectScope, csv, html, taskSchema } from './transfer.js';
@@ -155,6 +155,17 @@ export class Service {
   }
   cancel() {
     this.controller?.abort();
+  }
+  async resetLedger() {
+    this.assertIdle();
+    if (this.aiBusy) throw new Error('Wait for AI review to finish.');
+    await withScanLock(this.store, async () => {
+      this.kimai.invalidate();
+      this.store.resetLedger();
+    });
+    this.progress = { running: false, phase: 'Ready to scan', current: 0, total: 0 };
+    this.publish(this.progress);
+    return 'Task ledger reset. Scan now to rebuild it from Git history.';
   }
   saveSettings(input: unknown) {
     this.assertIdle();
