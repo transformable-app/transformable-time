@@ -121,7 +121,8 @@ app.whenReady().then(async () => {
     }
   });
   worker.on('error', (error) => {
-    for (const job of pending.values()) job.reject(error);
+    const workerError = error instanceof Error ? error : new Error(String(error));
+    for (const job of pending.values()) job.reject(workerError);
     pending.clear();
   });
   worker.on('exit', (code) => {
