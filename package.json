@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "package:mac": "pnpm build && electron-builder --mac dir --arm64 --publish never",
+    "package:release": "pnpm build && electron-builder --mac dmg zip --arm64 --publish never",
     "package:dmg": "pnpm build && electron-builder --mac dmg --arm64 --publish never",
     "scan": "pnpm build && electron . --headless-scan",
     "test:desktop": "pnpm build && node scripts/desktop-smoke.mjs",
