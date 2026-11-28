@@ -1,0 +1,63 @@
+{
+  "name": "transformable-time",
+  "productName": "time",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-core/desktop/main.js",
+  "scripts": {
+    "dev": "pnpm build && electron .",
+    "start": "pnpm dev",
+    "dev:web": "vite --host 127.0.0.1",
+    "build": "tsc -p tsconfig.core.json && vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "package:mac": "pnpm build && electron-builder --mac dir --arm64 --publish never",
+    "package:dmg": "pnpm build && electron-builder --mac dmg --arm64 --publish never",
+    "scan": "pnpm build && electron . --headless-scan",
+    "test:desktop": "pnpm build && node scripts/desktop-smoke.mjs",
+    "verify:legacy": "tsx scripts/verify-legacy.ts",
+    "format": "prettier --write core desktop src tests scripts/*.ts scripts/*.mjs *.json vite.config.ts README.md",
+    "verify:ai": "tsx scripts/verify-ai.ts"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "lucide-react": "^0.468.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  },
+  "build": {
+    "appId": "app.transformable.time",
+    "productName": "time",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-core/**/*",
+      "package.json",
+      "assets/icon.png"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "icon": "assets/icon.icns"
+    },
+    "npmRebuild": false
+  },
+  "description": "Private Git history, reviewable tasks, and transparent effort reports.",
+  "author": "transformable.app"
+}
