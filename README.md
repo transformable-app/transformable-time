@@ -1,4 +1,4 @@
-# transformable.app — time
+# transformable-time
 
 Desktop workspace for Git history, task review, effort estimates, and reports. Discover local repositories and turn commits into a reviewable task ledger.
 
@@ -21,22 +21,6 @@ Use [transformable.app](https://transformable.app) to start your own self hosted
 - **Scheduled scans** – Scan on a saved schedule, with optional macOS background scans after the app quits.
 - **History imports** – Backfill earlier Git history or import tasks and checkpoints from the legacy workflow.
 - **Themes** – Select light or dark mode.
-
-## Screenshots
-
-Save screenshots in `docs/` with the filenames in the comments. Then remove `Add screenshot` and the surrounding `<!--` and `-->` markers from each cell.
-
-| Task Ledger                                                                     | Task Review                                                                   |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Add screenshot <!-- ![Task ledger view](docs/transformable-time-ledger.png) --> | Add screenshot <!-- ![Task review view](docs/transformable-time-task.png) --> |
-
-| Projects                                                                       | Reports                                                                      |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Add screenshot <!-- ![Projects view](docs/transformable-time-projects.png) --> | Add screenshot <!-- ![Reports view](docs/transformable-time-reports.png) --> |
-
-| Kimai                                                                    | Settings                                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Add screenshot <!-- ![Kimai view](docs/transformable-time-kimai.png) --> | Add screenshot <!-- ![Settings view](docs/transformable-time-settings.png) --> |
 
 ## Quick Start
 
