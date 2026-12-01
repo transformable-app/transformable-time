@@ -23,6 +23,9 @@ import { kimaiCredentialScope, kimaiConfigSchema } from '../core/kimai.js';
 import type { Snapshot, Scan } from '../core/types.js';
 const base = dirname(fileURLToPath(import.meta.url));
 const headless = process.argv.includes('--headless-scan');
+// LaunchAgent checks must not appear in the Dock or activate the app.
+// Set this before Electron is ready so even a skipped scan stays invisible.
+if (headless && process.platform === 'darwin') app.setActivationPolicy('prohibited');
 const smoke = process.argv.find((a) => a.startsWith('--smoke-test='))?.slice(13);
 if (smoke) app.setPath('userData', smoke);
 app.setName('time');
