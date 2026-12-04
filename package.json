@@ -50,13 +50,17 @@
       "dist/**/*",
       "dist-core/**/*",
       "package.json",
-      "assets/icon.png"
+      "assets/icon.png",
+      "assets/clockTemplate*.png"
     ],
     "mac": {
       "category": "public.app-category.productivity",
       "identity": "-",
       "hardenedRuntime": false,
-      "icon": "assets/icon.icns"
+      "icon": "assets/icon.icns",
+      "extendInfo": {
+        "LSUIElement": true
+      }
     },
     "npmRebuild": false
   },

@@ -177,6 +177,8 @@ export interface TimeApi {
   discover(): Promise<number>;
   chooseFolders(): Promise<string[]>;
   scan(options?: ScanOptions): Promise<Scan>;
+  setMenuBarScanAvailable(available: boolean): Promise<void>;
+  onMenuBarScan(callback: () => void): () => void;
   cancel(): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
   saveProject(project: Project): Promise<void>;

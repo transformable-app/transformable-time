@@ -1,6 +1,63 @@
-import type { BrowserWindow } from 'electron';
+import { app, screen, type BrowserWindow, type Menu, type Tray } from 'electron';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Snapshot } from '../core/types.js';
+
+export async function menuBarWorkflow(
+  window: BrowserWindow,
+  setMode: (enabled: boolean) => { icon: Tray; menu: Menu } | null,
+  getSnapshot: () => Promise<Snapshot>,
+) {
+  async function waitForDock(visible: boolean) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      if (app.dock?.isVisible() === visible) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(visible ? 'The Dock icon did not return' : 'The Dock icon stayed visible');
+  }
+
+  // Exercise the native window without changing the user's LaunchAgent.
+  setMode(false);
+  await waitForDock(true);
+  const menuBar = setMode(true);
+  await waitForDock(false);
+  const iconId = menuBar?.icon.getGUID();
+  if (!menuBar || !iconId)
+    throw new Error('Time did not create a menu bar icon with a persistent ID');
+  const { icon, menu } = menuBar;
+  const displays = screen.getAllDisplays().map((display) => display.bounds);
+  let bounds = icon.getBounds();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (bounds.width > 0 && displays.some((display) => display.y === bounds.y)) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    bounds = icon.getBounds();
+  }
+  if (!bounds.width || !bounds.height) throw new Error('macOS did not assign a frame to the clock');
+  console.log('MENU BAR ICON BOUNDS', JSON.stringify({ bounds, displays }));
+  window.close();
+  if (window.isDestroyed() || window.isVisible())
+    throw new Error('Closing the window did not leave Time in the menu bar');
+  const scan = menu.getMenuItemById('scan-now');
+  if (scan?.label !== 'Scan Now' || !scan.enabled) throw new Error('Scan Now is unavailable');
+  const previousScans = (await getSnapshot()).scans.length;
+  scan.click({}, null, null);
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const { scans } = await getSnapshot();
+    if (scans.length === previousScans + 1 && scans[0]?.status === 'complete') break;
+    if (attempt === 49) throw new Error('Scan Now did not complete a manual scan');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (window.isVisible()) throw new Error('Scan Now reopened the window');
+  app.emit('activate', {}, false);
+  if (!window.isVisible()) throw new Error('Time did not reopen its window');
+  setMode(false);
+  await waitForDock(true);
+  if (setMode(true)?.icon.getGUID() !== iconId) throw new Error('The menu bar icon ID changed');
+  setMode(false);
+  await waitForDock(true);
+  console.log('MENU BAR WORKFLOW PASSED');
+}
+
 export async function workflows(
   window: BrowserWindow,
   directory: string,

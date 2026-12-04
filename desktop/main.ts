@@ -8,6 +8,7 @@ import {
   powerMonitor,
   Menu,
   nativeTheme,
+  Tray,
 } from 'electron';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
@@ -16,16 +17,18 @@ import { readFile, writeFile, unlink, access } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { workflows } from './smoke.js';
+import { menuBarWorkflow, workflows } from './smoke.js';
 import { background, backgroundEnabled } from './background.js';
 import { readJson } from '../core/transfer.js';
 import { kimaiCredentialScope, kimaiConfigSchema } from '../core/kimai.js';
 import type { Snapshot, Scan } from '../core/types.js';
 const base = dirname(fileURLToPath(import.meta.url));
+const isMac = process.platform === 'darwin';
+const menuBarIconId = 'b1653673-7d1c-447c-b75a-dfe98e505114';
 const headless = process.argv.includes('--headless-scan');
 // LaunchAgent checks must not appear in the Dock or activate the app.
 // Set this before Electron is ready so even a skipped scan stays invisible.
-if (headless && process.platform === 'darwin') app.setActivationPolicy('prohibited');
+if (headless && isMac) app.setActivationPolicy('prohibited');
 const smoke = process.argv.find((a) => a.startsWith('--smoke-test='))?.slice(13);
 if (smoke) app.setPath('userData', smoke);
 app.setName('time');
@@ -40,6 +43,54 @@ if (!headless && !app.requestSingleInstanceLock()) app.quit();
 let window: BrowserWindow | null = null,
   worker: Worker,
   seq = 0;
+let menuBar: { icon: Tray; menu: Menu } | null = null;
+let menuBarScanAvailable = false;
+let quitting = false;
+
+function showWindow() {
+  if (!window || quitting) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+function setMenuBarScanAvailable(available: boolean) {
+  menuBarScanAvailable = available;
+  const item = menuBar?.menu.getMenuItemById('scan-now');
+  if (item) item.enabled = available;
+}
+
+function setMenuBarMode(enabled: boolean) {
+  if (!isMac || quitting) return null;
+  if (enabled) {
+    if (!menuBar) {
+      const icon = new Tray(join(app.getAppPath(), 'assets', 'clockTemplate.png'), menuBarIconId);
+      const menu = Menu.buildFromTemplate([
+        { label: 'Open Time', click: showWindow },
+        {
+          id: 'scan-now',
+          label: 'Scan Now',
+          enabled: menuBarScanAvailable,
+          click: () => {
+            if (menuBarScanAvailable) window?.webContents.send('time:menu-bar-scan');
+          },
+        },
+        { type: 'separator' },
+        { label: 'Quit Time', click: () => app.quit() },
+      ]);
+      icon.setToolTip('transformable.app');
+      icon.setContextMenu(menu);
+      menuBar = { icon, menu };
+    }
+    app.setActivationPolicy('accessory');
+  } else {
+    app.setActivationPolicy('regular');
+    menuBar?.icon.destroy();
+    menuBar = null;
+  }
+  return menuBar;
+}
+
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 function rpc(method: string, ...args: unknown[]): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -233,6 +284,7 @@ app.whenReady().then(async () => {
       notify(result);
       return result;
     },
+    setMenuBarScanAvailable: (available) => setMenuBarScanAvailable(z.boolean().parse(available)),
     cancel: () => rpc('cancel'),
     saveSettings: (v) => rpc('saveSettings', v),
     saveProject: (v) => rpc('saveProject', v),
@@ -339,7 +391,10 @@ app.whenReady().then(async () => {
       }
       return rpc('importLegacy', result.filePaths[0], state);
     },
-    background: (enabled) => background(z.boolean().parse(enabled)),
+    background: async (enabled) => {
+      await background(z.boolean().parse(enabled));
+      setMenuBarMode(await backgroundEnabled());
+    },
   };
   for (const [name, handler] of Object.entries(handlers))
     ipcMain.handle('time:' + name, (event, ...args) => {
@@ -363,6 +418,7 @@ app.whenReady().then(async () => {
   );
   const initialSettings = (await rpc('snapshot')).settings;
   nativeTheme.themeSource = initialSettings.theme;
+  if (isMac) setMenuBarMode(await backgroundEnabled());
   window = new BrowserWindow({
     width: 1440,
     height: 940,
@@ -382,18 +438,27 @@ app.whenReady().then(async () => {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (e) => e.preventDefault());
   window.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  window.webContents.on('did-start-loading', () => setMenuBarScanAvailable(false));
   window.webContents.on('console-message', (_e, ...args) => {
     if (smoke) console.log('RENDERER', ...args);
   });
-  app.on('second-instance', () => {
-    window?.show();
-    window?.focus();
+  window.on('close', (event) => {
+    if (menuBar && !quitting) {
+      event.preventDefault();
+      window?.hide();
+    }
   });
+  window.on('closed', () => (window = null));
+  app.on('activate', showWindow);
+  app.on('second-instance', showWindow);
   await window.loadFile(join(base, '../../dist/index.html'));
   if (smoke) {
     setTimeout(async () => {
       try {
-        if (process.argv.includes('--smoke-workflows')) await workflows(window!, smoke, rpc);
+        if (process.argv.includes('--smoke-workflows')) {
+          await workflows(window!, smoke, rpc);
+          if (isMac) await menuBarWorkflow(window!, setMenuBarMode, () => rpc('snapshot'));
+        }
         const rendered = await window!.webContents.executeJavaScript(
           '({title:document.title, text:document.body.innerText, api:typeof window.time?.scan})',
         );
@@ -417,4 +482,8 @@ app.whenReady().then(async () => {
   await scheduled();
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => worker?.terminate());
+app.on('before-quit', () => {
+  quitting = true;
+  menuBar?.icon.destroy();
+  worker?.terminate();
+});

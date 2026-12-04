@@ -12,6 +12,7 @@ const names = [
   'discover',
   'chooseFolders',
   'scan',
+  'setMenuBarScanAvailable',
   'cancel',
   'saveSettings',
   'saveProject',
@@ -40,6 +41,11 @@ const api = Object.fromEntries(
 );
 contextBridge.exposeInMainWorld('time', {
   ...api,
+  onMenuBarScan: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('time:menu-bar-scan', listener);
+    return () => ipcRenderer.removeListener('time:menu-bar-scan', listener);
+  },
   onProgress: (callback: (p: unknown) => void) => {
     const listener = (_: unknown, p: unknown) => callback(p);
     ipcRenderer.on('time:progress', listener);

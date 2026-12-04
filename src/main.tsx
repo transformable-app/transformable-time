@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownToLine,
@@ -233,8 +233,10 @@ function App() {
         ? `Saved ${format === 'json' ? 'complete backup' : view === 'reports' ? 'report snapshot' : 'filtered ledger'} to ${file}`
         : undefined;
     });
-  const scanNow = () =>
-    action('Scanning', async () => {
+  const canScanNow = !!data && !busy && !progress.running;
+  const scanNow = () => {
+    if (!canScanNow) return;
+    return action('Scanning', async () => {
       const result = await api.scan();
       if (result.reportId && data?.settings.ai.enabled && data.settings.ai.autoPropose) {
         setBusy('Reviewing new tasks with local AI');
@@ -254,6 +256,12 @@ function App() {
       if (result.errors.length)
         setError(result.errors.map((e) => `${e.project}: ${e.message}`).join('\n'));
     });
+  };
+  const onMenuBarScan = useEffectEvent(() => void scanNow());
+  useEffect(() => api?.onMenuBarScan(() => onMenuBarScan()), []);
+  useEffect(() => {
+    void api?.setMenuBarScanAvailable(canScanNow).catch((e) => setError(String(e)));
+  }, [canScanNow]);
   const aiReview = (ids: string[]) =>
     action('Reviewing with local AI', async () => {
       let success = 0;
@@ -429,11 +437,7 @@ function App() {
                   >
                     Send to Kimai
                   </button>
-                  <button
-                    className="button primary"
-                    onClick={scanNow}
-                    disabled={!!busy || progress.running}
-                  >
+                  <button className="button primary" onClick={scanNow} disabled={!canScanNow}>
                     {progress.running ? (
                       <LoaderCircle className="spin" size={16} />
                     ) : (
@@ -910,7 +914,11 @@ function App() {
                         </p>
                         {!data.tasks.length && (
                           <div>
-                            <button className="button primary" onClick={scanNow} disabled={!!busy}>
+                            <button
+                              className="button primary"
+                              onClick={scanNow}
+                              disabled={!canScanNow}
+                            >
                               Scan project history
                               <ArrowRight size={15} />
                             </button>
@@ -2098,12 +2106,13 @@ function SettingsView({
         <div className="background-option">
           <h3>Keep scanning when the app is closed</h3>
           <p>
-            Opt in to a macOS LaunchAgent. It checks for a due scan every five minutes in your
-            chosen timezone. Missed occurrences produce one catch-up scan. Move the packaged app to
-            Applications before enabling.
+            Background scans check the schedule every five minutes. Close the window to keep Time in
+            the macOS menu bar. Click the clock icon and select Open Time to return to the app.
           </p>
+          <p>Move Time to Applications before you enable background scans.</p>
           <button
             className="button"
+            disabled={busy}
             onClick={() =>
               action('Updating background scans', () => api.background(!snapshot.backgroundEnabled))
             }
@@ -2113,8 +2122,9 @@ function SettingsView({
               : 'Enable macOS background scans'}
           </button>
           <small>
-            Currently {snapshot.backgroundEnabled ? 'installed' : 'not installed'}. Background
-            startup integration is enabled only by this action.
+            {snapshot.backgroundEnabled
+              ? 'Background scans are enabled. Scans continue on schedule after you quit Time.'
+              : 'Background scans are disabled.'}
           </small>
         </div>
       </section>

@@ -195,7 +195,11 @@ Closed-app scans require an explicit opt-in:
 
 This action installs `~/Library/LaunchAgents/app.transformable.time.scan.plist`. The LaunchAgent checks the saved schedule every five minutes while you are logged in.
 
-The LaunchAgent runs the packaged executable with `--headless-scan --scheduled`. It does not keep a main window open.
+With background scans enabled, Time uses a clock icon in the menu bar. Close the window to keep Time in the menu bar. Select **Open Time** from the clock menu to reopen the window.
+
+On a Mac with a camera cutout, the menu bar can run out of room for the clock. In **System Settings → Menu Bar**, hide unused icons to make room. When the clock appears, hold **Command** and drag it farther right.
+
+**Quit Time** removes the menu bar icon. The LaunchAgent continues to check the schedule after Time quits.
 
 Select **Disable & uninstall background scanner** to remove it. Development builds cannot install the LaunchAgent. Building the app does not enable background integration.
 
