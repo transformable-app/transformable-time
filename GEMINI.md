@@ -6,10 +6,11 @@ Use this workflow from the repository root.
 ## Project rules
 
 Read `README.md` and `package.json` before planning work. Read relevant source files and tests before proposing changes.
-Treat this file and the task requirements as project guidance.
+Use this file and the task requirements as project guidance. This repository has no `AGENTS.md` or project Gemini settings file.
 Preserve unrelated changes and existing functionality.
-Keep AI proposals reviewable and deterministic behavior usable without AI.
-Protect local repository data, credentials, and user workspace information.
+Keep AI proposals optional and reviewable; deterministic reporting and core workflows must remain usable without AI.
+Protect local repository data, credentials, and user workspace information. Git diffs are not sent to AI.
+Do not expose `.env` files, tokens, keys, raw auth settings, credential output, local repository contents, or raw task data in Gemini context.
 
 ## Setup
 
@@ -30,7 +31,7 @@ On first use, trust this project directory at the workspace prompt.
 Select **Sign in with Google** and complete the browser sign-in.
 Keep credentials outside this repository.
 
-The project configuration loads `GEMINI.md` and starts Gemini in read-only plan mode.
+No project Gemini configuration is present. Pass `GEMINI.md` and relevant project context explicitly, and use read-only plan mode for planning and review.
 Use `/memory show` to check the loaded context.
 
 ## Planning
@@ -38,7 +39,7 @@ Use `/memory show` to check the loaded context.
 Before substantive implementation, ask Gemini for a plan:
 
 ```sh
-gemini --approval-mode=plan --prompt 'Plan this task: <task>. Read the project guidance and relevant code. Return affected files, implementation steps, data and privacy risks, and focused validation. Do not implement changes.'
+gemini --approval-mode=plan --prompt 'Plan this task: <task>. Read GEMINI.md, README.md, package.json, and code directly relevant to this task. Return affected files, implementation steps, local data and privacy risks, and focused validation. Do not implement changes.'
 ```
 
 Replace `<task>` with the actual requirements and constraints.
@@ -53,10 +54,11 @@ Within Gemini, use `/plan <task>` instead.
 After implementation and focused validation, ask Gemini to review the changes:
 
 ```sh
-gemini --approval-mode=plan --prompt 'Review the current changes. Read git status --short, git diff, and git diff --cached. Inspect relevant untracked files and surrounding code. Report actionable bugs, regressions, data or privacy issues, and missing tests. Include severity, file, line, and reasoning. Do not edit files. State explicitly if there are no findings.'
+gemini --approval-mode=plan --prompt 'Review this task: <task>. Review only these changed files: <paths>. Validation results: <validation>. Read GEMINI.md and the supplied staged and unstaged diffs for those paths. Read listed untracked files directly. Inspect surrounding code or direct callers only to verify a concrete potential issue. Report actionable bugs, regressions, local data or privacy issues, and missing tests caused by these changes. Include severity, file, line, and reasoning. Do not edit files. State explicitly if there are no findings, and list inspection limits.'
 ```
 
-For committed changes, give Gemini the exact base and head revisions.
+Replace `<task>` and `<paths>` with the task scope and changed files. Include relevant tests and untracked files. Replace `<validation>` with completed checks and checks not run. Supply sanitized diffs through stdin or the prompt if plan mode blocks Git inspection. Exclude secrets and unrelated changes. For committed changes, give Gemini the exact base and head revisions and limit the diff to the listed paths.
+
 Check each finding against the code.
 Fix confirmed problems within the task scope.
 Run relevant validation after fixes.
@@ -66,7 +68,7 @@ Treat Gemini output as advice, not proof that the code is correct.
 
 ## Execution and troubleshooting
 
-Start Gemini from the repository root so `GEMINI.md` and all changed files are inside its workspace.
+Start Gemini from the repository root so `GEMINI.md` and relevant changed files are inside its workspace.
 Run application commands from this directory. Use `pnpm` as shown in `package.json` and the README.
 For headless planning and review, use `--approval-mode=plan` with `--prompt`.
 Do not use `--yolo` or auto-edit mode.
@@ -96,8 +98,7 @@ Report partial reviews, exact blockers, and omitted steps honestly.
 
 ## Validation and failures
 
-Use validation commands defined in `package.json` and documented in `README.md` that are relevant to the change.
-For changes to core behavior, consider focused tests and typechecking; for packaging changes, use the relevant macOS packaging script when available.
+Use validation commands defined in `package.json` and documented in `README.md` that are relevant to the change. Common checks include `pnpm test` and `pnpm typecheck`; use the desktop smoke test or macOS packaging scripts when the change requires them.
 Do not use `--yolo` or auto-edit mode for planning or review.
 If Gemini cannot run, report the exact blocker and the omitted planning or review step.
 Do not claim that Gemini completed a step without a successful response.
